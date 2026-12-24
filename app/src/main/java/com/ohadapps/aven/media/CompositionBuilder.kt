@@ -144,7 +144,7 @@ class FadeBlackOverlay(
         return StaticOverlaySettings.Builder()
             .setBackgroundFrameAnchor(0f, 0f)
             .setOverlayFrameAnchor(0f, 0f)
-            .setScale(1f, 1f)
+            .setScale(2f, 2f)
             .setAlphaScale(alpha.coerceIn(0f, 1f))
             .build()
     }
@@ -187,11 +187,8 @@ object CompositionBuilder {
             buildItem(state, seg, index)
         }
         val sequence = EditedMediaItemSequence.withAudioAndVideoFrom(items)
-        val layout = when (state.fitMode) {
-            FitMode.FILL -> Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
-            else -> Presentation.LAYOUT_SCALE_TO_FIT
-        }
-        val presentation = Presentation.createForWidthAndHeight(state.width, state.height, layout)
+        val presentation = Presentation.createForWidthAndHeight(
+            state.width, state.height, Presentation.LAYOUT_STRETCH_TO_FIT)
         return Composition.Builder(sequence)
             .setEffects(Effects(emptyList(), listOf(presentation)))
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
@@ -217,17 +214,18 @@ object CompositionBuilder {
         }
 
         val videoEffects = mutableListOf<androidx.media3.common.Effect>()
+        val outAspect = state.width.toFloat() / state.height
+        videoEffects += Presentation.createForAspectRatio(outAspect,
+            if (state.fitMode == FitMode.FILL) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+            else Presentation.LAYOUT_SCALE_TO_FIT)
 
         if (state.fitMode == FitMode.BLUR_BG && clip.width > 0 && clip.height > 0) {
             val clipAspect = clip.width.toFloat() / clip.height
-            val outAspect = state.width.toFloat() / state.height
             val (sharpX, sharpY) = if (clipAspect > outAspect)
                 1f to (outAspect / clipAspect) else (clipAspect / outAspect) to 1f
             if (sharpX < 0.999f || sharpY < 0.999f) {
                 videoEffects += GaussianBlurWithFrameOverlaid(
                     28f * state.height / 1080f, sharpX, sharpY)
-                videoEffects += Presentation.createForWidthAndHeight(
-                    state.width, state.height, Presentation.LAYOUT_SCALE_TO_FIT)
             }
         }
 
@@ -245,6 +243,8 @@ object CompositionBuilder {
             overlays += textOverlay(state, ov)
         }
         if (overlays.isNotEmpty()) videoEffects += OverlayEffect(overlays)
+        videoEffects += Presentation.createForWidthAndHeight(
+            state.width, state.height, Presentation.LAYOUT_STRETCH_TO_FIT)
 
         val builder = EditedMediaItem.Builder(mediaItem)
             .setDurationUs(clip.durationMs * 1000)
@@ -263,8 +263,9 @@ object CompositionBuilder {
 
     private fun textOverlay(state: ProjectState, ov: TextOverlayItem): TimedBitmapOverlay {
         val bitmap = renderTextBitmap(ov.text, state.width, state.height)
-        val scaleX = bitmap.width.toFloat() / state.width
-        val scaleY = bitmap.height.toFloat() / state.height
+        // Overlay scale is in NDC units: 2.0 spans the full frame.
+        val scaleX = 2f * bitmap.width / state.width
+        val scaleY = 2f * bitmap.height / state.height
         val anchorY = when (ov.position) {
             TextPosition.TOP -> 0.82f
             TextPosition.CENTER -> 0f
