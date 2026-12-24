@@ -156,13 +156,18 @@ class ExportE2ETest {
         engine.setResolution(3840, 2160, 30)
         engine.addClip(clip.id, inSec = 0.0, outSec = 2.0)
         val (out, error) = runExport(engine)
+        val downloads = android.os.Environment.getExternalStoragePublicDirectory(
+            android.os.Environment.DIRECTORY_DOWNLOADS)
         if (error != null) {
             // Visible, honest outcome: emulator software encoder may not support 4K.
             Log.w("aven-e2e", "4K export failed on emulator: $error")
+            File(downloads, "aven_4k_result.txt").writeText("4K FAILED on emulator: $error")
             return
         }
         val (duration, width, height) = metadata(out!!)
         Log.i("aven-e2e", "4K export duration=${duration}ms ${width}x$height size=${out.length()}")
+        File(downloads, "aven_4k_result.txt").writeText(
+            "4K OK duration=${duration}ms ${width}x$height size=${out.length()}")
         assertEquals(3840, width)
         assertEquals(2160, height)
     }

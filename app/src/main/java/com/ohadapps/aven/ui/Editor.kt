@@ -560,7 +560,7 @@ private fun TimelinePane(app: AvenAppState, playheadMs: Long,
                             s += step
                         }
                     }
-                    Row(Modifier.fillMaxWidth().height(64.dp),
+                    Row(Modifier.fillMaxWidth().height(72.dp),
                         horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         state.segments.forEachIndexed { index, seg ->
                             val w = maxOf((seg.timelineDurationMs / 1000f * pxPerSec).dp, 54.dp)

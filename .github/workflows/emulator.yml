@@ -42,6 +42,10 @@ jobs:
             sleep 12
             adb shell screencap -p /sdcard/aven_editor.png
             adb pull /sdcard/aven_editor.png aven_editor.png
+            adb shell input tap 400 920
+            sleep 3
+            adb shell screencap -p /sdcard/aven_playing.png
+            adb pull /sdcard/aven_playing.png aven_playing.png
             adb shell am force-stop com.ohadapps.aven
             adb shell am start -n com.ohadapps.aven/.MainActivity --ez demo true --ez dark true
             sleep 8
@@ -61,9 +65,13 @@ jobs:
             adb shell am instrument -w -e class com.ohadapps.aven.ExportE2ETest com.ohadapps.aven.test/androidx.test.runner.AndroidJUnitRunner | tee e2e.log
             adb pull /sdcard/Download/aven_e2e_export.mp4 aven_e2e_export.mp4 || true
             adb pull /sdcard/Download/aven_e2e_frame.png aven_e2e_frame.png || true
+            adb pull /sdcard/Download/aven_4k_result.txt aven_4k_result.txt || true
+            cat aven_4k_result.txt || true
             grep -q "OK (" e2e.log
             adb shell am instrument -w -e class com.ohadapps.aven.AgentE2ETest -e nvidia_key "$NVIDIA_API_KEY" com.ohadapps.aven.test/androidx.test.runner.AndroidJUnitRunner | tee agent_e2e.log
             grep -q "OK (" agent_e2e.log
+            adb pull /sdcard/Download/aven_agent_result.txt aven_agent_result.txt || true
+            cat aven_agent_result.txt || true
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -71,6 +79,9 @@ jobs:
           name: aven-emulator-evidence
           path: |
             aven_editor.png
+            aven_playing.png
+            aven_4k_result.txt
+            aven_agent_result.txt
             aven_dark.png
             aven_settings.png
             aven_export.png

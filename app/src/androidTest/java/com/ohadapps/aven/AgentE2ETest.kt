@@ -43,6 +43,12 @@ class AgentE2ETest {
         }
         Log.i("aven-agent-e2e", "model=${reply.modelUsed} summaries=${reply.toolSummaries}")
         Log.i("aven-agent-e2e", "reply=${reply.text}")
+        val downloads = android.os.Environment.getExternalStoragePublicDirectory(
+            android.os.Environment.DIRECTORY_DOWNLOADS)
+        java.io.File(downloads, "aven_agent_result.txt").writeText(
+            "model=${reply.modelUsed}\nsummaries=${reply.toolSummaries}\nreply=${reply.text}\n" +
+                "segments=${engine.state.segments.map { it.id }}\n" +
+                "overlays=${engine.state.overlays.map { it.text }}")
         assertTrue("agent added a segment: ${engine.state.segments}",
             engine.state.segments.size >= 2)
         assertTrue("agent added text overlay: ${engine.state.overlays}",
