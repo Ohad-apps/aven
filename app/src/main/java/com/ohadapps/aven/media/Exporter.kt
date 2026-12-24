@@ -38,6 +38,7 @@ class Exporter(private val context: Context) {
         val t = Transformer.Builder(context)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .setPortraitEncodingEnabled(true)
             .setEncoderFactory(
                 DefaultEncoderFactory.Builder(context).setEnableFallback(false).build())
             .addListener(object : Transformer.Listener {

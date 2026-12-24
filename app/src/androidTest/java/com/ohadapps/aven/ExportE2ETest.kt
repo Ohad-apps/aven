@@ -114,8 +114,11 @@ class ExportE2ETest {
             ?.toIntOrNull() ?: 0
         val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
             ?.toIntOrNull() ?: 0
+        val rotation = r.extractMetadata(
+            MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
         r.release()
-        return Triple(d, w, h)
+        Log.i("aven-e2e", "metadata coded ${w}x$h rotation=$rotation")
+        return if (rotation == 90 || rotation == 270) Triple(d, h, w) else Triple(d, w, h)
     }
 
     @Test
