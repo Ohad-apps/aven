@@ -59,11 +59,11 @@ jobs:
             adb pull /sdcard/aven_export.png aven_export.png
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w -e class com.ohadapps.aven.ExportE2ETest com.ohadapps.aven.test/androidx.test.runner.AndroidJUnitRunner | tee e2e.log
+            adb pull /sdcard/Download/aven_e2e_export.mp4 aven_e2e_export.mp4 || true
+            adb pull /sdcard/Download/aven_e2e_frame.png aven_e2e_frame.png || true
             grep -q "OK (" e2e.log
             adb shell am instrument -w -e class com.ohadapps.aven.AgentE2ETest -e nvidia_key "$NVIDIA_API_KEY" com.ohadapps.aven.test/androidx.test.runner.AndroidJUnitRunner | tee agent_e2e.log
             grep -q "OK (" agent_e2e.log
-            adb pull /sdcard/Download/aven_e2e_export.mp4 aven_e2e_export.mp4 || true
-            adb pull /sdcard/Download/aven_e2e_frame.png aven_e2e_frame.png || true
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
