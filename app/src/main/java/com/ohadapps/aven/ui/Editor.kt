@@ -8,6 +8,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,7 +59,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -82,11 +86,12 @@ import com.ohadapps.aven.media.MediaImport
 import kotlinx.coroutines.delay
 
 @Composable
-fun AvenApp(app: AvenAppState) {
-    var dark by remember { mutableStateOf(app.settings.darkMode) }
-    var showSettings by remember { mutableStateOf(false) }
-    var showProjects by remember { mutableStateOf(false) }
-    var showExport by remember { mutableStateOf(false) }
+fun AvenApp(app: AvenAppState, initialDark: Boolean = false,
+            initialScreen: String? = null) {
+    var dark by remember { mutableStateOf(initialDark || app.settings.darkMode) }
+    var showSettings by remember { mutableStateOf(initialScreen == "settings") }
+    var showProjects by remember { mutableStateOf(initialScreen == "projects") }
+    var showExport by remember { mutableStateOf(initialScreen == "export") }
     var playheadMs by remember { mutableLongStateOf(0L) }
     var seekRequestMs by remember { mutableStateOf<Long?>(null) }
 
@@ -214,6 +219,11 @@ private fun MediaPool(app: AvenAppState, modifier: Modifier) {
                                 modifier = Modifier.fillMaxWidth().height(90.dp)
                                     .clip(RoundedCornerShape(8.dp)),
                                 contentScale = ContentScale.Crop)
+                        }
+                        if (clip.id in app.missingClipIds) {
+                            Text("⚠ הקובץ חסר או בלי הרשאה. ייבא מחדש.",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Surface(color = SageDark, shape = RoundedCornerShape(6.dp)) {
@@ -398,6 +408,9 @@ private fun ChatPane(app: AvenAppState, modifier: Modifier) {
             OutlinedTextField(input, { input = it },
                 placeholder = { Text("למשל: חתוך [מקטע 1] בשנייה 3 ושים טקסט \"התחלה\"") },
                 modifier = Modifier.weight(1f), singleLine = false, maxLines = 2)
+            if (app.busy) {
+                OutlinedButton(onClick = { app.stopChat() }) { Text("עצור") }
+            }
             Button(onClick = {
                 app.sendChat(input); input = ""
             }, enabled = !app.busy) { Text("שלח") }
@@ -471,6 +484,24 @@ private fun SegmentToolbar(app: AvenAppState, playheadMs: Long) {
                 app.engine.moveSegment(seg.id, "after", state.segments[idx + 1].id)
             }
         }) { Text("הזז אחר כך") }
+        Text("עוצמה ${seg.volumePercent}%", style = MaterialTheme.typography.bodySmall)
+        Slider(value = seg.volumePercent.toFloat(),
+            onValueChange = { v ->
+                app.op { app.engine.setSegmentAudio(seg.id, volumePercent = v.toInt()) }
+            },
+            valueRange = 0f..200f, modifier = Modifier.width(110.dp))
+        TextButton(onClick = {
+            app.op {
+                app.engine.setSegmentAudio(seg.id,
+                    fadeInMs = if (seg.fadeInMs > 0) 0 else 500,
+                    fadeOutMs = if (seg.fadeOutMs > 0) 0 else 500)
+            }
+        }) { Text("דהיות שמע") }
+        state.overlays.filter { it.segmentId == seg.id }.forEach { ov ->
+            FilterChip(selected = true,
+                onClick = { app.op { app.engine.removeTextOverlay(ov.id) } },
+                label = { Text("${ov.id}: ${ov.text} ✕") })
+        }
         TextButton(onClick = { app.op { app.engine.deleteSegments(listOf(seg.id)) } }) {
             Text("מחק מקטע")
         }
@@ -507,7 +538,12 @@ private fun TimelinePane(app: AvenAppState, playheadMs: Long,
                     (state.totalDurationMs / 1000f * pxPerSec).dp, 300.dp)
                 Column(Modifier.width(totalWidth)) {
                     // ruler
-                    Box(Modifier.fillMaxWidth().height(16.dp)) {
+                    Box(Modifier.fillMaxWidth().height(16.dp)
+                        .pointerInput(Unit) {
+                            detectTransformGestures { _, _, zoom, _ ->
+                                pxPerSec = (pxPerSec * zoom).coerceIn(8f, 240f)
+                            }
+                        }) {
                         val totalSec = (state.totalDurationMs / 1000).toInt()
                         val step = when {
                             pxPerSec > 90 -> 1
@@ -527,8 +563,44 @@ private fun TimelinePane(app: AvenAppState, playheadMs: Long,
                         state.segments.forEachIndexed { index, seg ->
                             val w = maxOf((seg.timelineDurationMs / 1000f * pxPerSec).dp, 54.dp)
                             val selected = app.selectedSegmentId == seg.id
+                            var dragOffsetDp by remember(seg.id) { mutableFloatStateOf(0f) }
+                            val density = LocalDensity.current.density
                             Box(
-                                Modifier.width(w).fillMaxHeight()
+                                Modifier.offset(x = dragOffsetDp.dp)
+                                    .width(w).fillMaxHeight()
+                                    .pointerInput(seg.id, pxPerSec, state.segments) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragEnd = {
+                                                val widthsPx = state.segments.map {
+                                                    maxOf(it.timelineDurationMs / 1000f * pxPerSec,
+                                                        54f * density)
+                                                }
+                                                var acc = 0f
+                                                var target = index
+                                                val center = widthsPx.take(index).sum() +
+                                                    widthsPx[index] / 2 + dragOffsetDp * density
+                                                for (i in widthsPx.indices) {
+                                                    if (center >= acc &&
+                                                        center < acc + widthsPx[i]) target = i
+                                                    acc += widthsPx[i]
+                                                }
+                                                if (center >= acc) target = widthsPx.lastIndex
+                                                dragOffsetDp = 0f
+                                                if (target != index) {
+                                                    val ref = state.segments[target]
+                                                    app.op {
+                                                        app.engine.moveSegment(seg.id,
+                                                            if (target > index) "after" else "before",
+                                                            ref.id)
+                                                    }
+                                                }
+                                            },
+                                            onDragCancel = { dragOffsetDp = 0f },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                dragOffsetDp += dragAmount.x / density
+                                            })
+                                    }
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(if (index % 2 == 0) Sage else SageDark)
                                     .border(if (selected) 3.dp else 0.dp,
@@ -698,6 +770,25 @@ private fun ExportDialog(app: AvenAppState, onPickDestination: () -> Unit,
                             }
                         },
                         label = { Text(preset.label) })
+                }
+                var customW by remember(state.width) { mutableStateOf(state.width.toString()) }
+                var customH by remember(state.height) { mutableStateOf(state.height.toString()) }
+                var customFps by remember(state.fps) { mutableStateOf(state.fps.toString()) }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(customW, { customW = it }, label = { Text("רוחב") },
+                        modifier = Modifier.width(100.dp), singleLine = true)
+                    OutlinedTextField(customH, { customH = it }, label = { Text("גובה") },
+                        modifier = Modifier.width(100.dp), singleLine = true)
+                    OutlinedTextField(customFps, { customFps = it }, label = { Text("fps") },
+                        modifier = Modifier.width(80.dp), singleLine = true)
+                    OutlinedButton(onClick = {
+                        val w = customW.toIntOrNull(); val h = customH.toIntOrNull()
+                        val f = customFps.toIntOrNull()
+                        if (w != null && h != null && f != null) app.op {
+                            app.engine.setResolution(w, h, f); "רזולוציה ${w}×$h $f fps"
+                        }
+                    }) { Text("החל") }
                 }
                 Text("התאמת תמונה:", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

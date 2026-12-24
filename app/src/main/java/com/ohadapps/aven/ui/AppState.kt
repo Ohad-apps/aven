@@ -20,6 +20,7 @@ import com.ohadapps.aven.media.MediaImport
 import com.ohadapps.aven.media.SampleVideo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -49,6 +50,9 @@ class AvenAppState(
     var exportProgress by mutableStateOf<Int?>(null)
     var exportMessage by mutableStateOf("")
     val chat = mutableStateListOf<ChatMsg>()
+    var missingClipIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+    private var chatJob: Job? = null
     val chips = mutableStateListOf<String>()
 
     fun init(demo: Boolean) {
@@ -58,6 +62,7 @@ class AvenAppState(
                 engine.load(loaded)
                 refresh(save = false)
             }
+            checkMissingClips()
             if (demo && engine.state.segments.isEmpty()) addDemoClip()
         }
     }
@@ -142,6 +147,7 @@ class AvenAppState(
             busy = false
             if (added > 0) status = "יובאו $added סרטונים והוספו לטיימליין"
             refresh()
+            checkMissingClips()
         }
     }
 
@@ -173,6 +179,32 @@ class AvenAppState(
         }
     }
 
+    /** Mark clips whose file/permission is gone, so the UI can say so plainly. */
+    fun checkMissingClips() {
+        val clips = engine.state.clips
+        scope.launch {
+            val missing = withContext(Dispatchers.IO) {
+                clips.filter { clip ->
+                    runCatching {
+                        context.contentResolver.openInputStream(Uri.parse(clip.uri))
+                            ?.use { it.read() >= 0 } ?: false
+                    }.getOrDefault(false).not()
+                }.map { it.id }.toSet()
+            }
+            missingClipIds = missing
+            if (missing.isNotEmpty())
+                status = "קבצים חסרים או בלי הרשאה: ${missing.joinToString()}. ייבא אותם מחדש."
+        }
+    }
+
+    fun stopChat() {
+        chatJob?.cancel()
+        chatJob = null
+        busy = false
+        chat += ChatMsg("system", "הסוכן נעצר על ידך")
+        status = "הסוכן נעצר"
+    }
+
     fun injectChip(chip: String) {
         if (chip !in chips) chips += chip
     }
@@ -200,7 +232,7 @@ class AvenAppState(
             return
         }
         busy = true
-        scope.launch {
+        chatJob = scope.launch {
             try {
                 val reply = agent.chat(engine, text) { s -> status = s }
                 reply.toolSummaries.forEach { chat += ChatMsg("system", "✓ $it") }

@@ -8,6 +8,8 @@ import com.ohadapps.aven.data.Settings
 import com.ohadapps.aven.data.sanitizeForLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -29,6 +31,7 @@ data class AgentReply(
  * failures are returned as visible errors with the reason.
  */
 class AgentClient(private val settings: Settings) {
+    private val requestMutex = Mutex()
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(180, TimeUnit.SECONDS)
@@ -46,6 +49,10 @@ class AgentClient(private val settings: Settings) {
     """.trimIndent()
 
     suspend fun chat(engine: TimelineEngine, userMessage: String,
+                     onStatus: (String) -> Unit): AgentReply =
+        requestMutex.withLock { chatLocked(engine, userMessage, onStatus) }
+
+    private suspend fun chatLocked(engine: TimelineEngine, userMessage: String,
                      onStatus: (String) -> Unit): AgentReply = withContext(Dispatchers.IO) {
         val apiKey = settings.apiKey()
             ?: throw EditException("לא הוגדר מפתח API. פתח הגדרות והזן מפתח, או השתמש במפענח המקומי.")
@@ -104,6 +111,10 @@ class AgentClient(private val settings: Settings) {
             put("tool_choice", "auto")
             put("temperature", 0.2)
             put("max_tokens", 2048)
+            if (settings.baseUrl.contains("nvidia.com")) {
+                put("chat_template_kwargs",
+                    JSONObject().put("enable_thinking", false))
+            }
         }
         var attempt = 0
         while (true) {
