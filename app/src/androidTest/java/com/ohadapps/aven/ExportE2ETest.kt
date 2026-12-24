@@ -41,7 +41,7 @@ class ExportE2ETest {
         val engine = TimelineEngine()
         val clip = engine.registerClip(imported.uri, "sample",
             imported.durationMs, imported.width, imported.height, imported.fps)
-        engine.setResolution(1280, 720, 30)
+        engine.setResolution(640, 360, 30)
         engine.addClip(clip.id, inSec = 0.0, outSec = 3.0)
         engine.addClip(clip.id, inSec = 3.0, outSec = 6.0)
         engine.addTextOverlay("S1", "שלום מ־aven", 0.2, 2.5)
@@ -72,8 +72,8 @@ class ExportE2ETest {
             MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
         Log.i("aven-e2e", "exported duration=${duration}ms ${width}x$height")
         assertTrue("duration ~6s, was $duration", duration in 5_000..7_000)
-        assertEquals(1280, width)
-        assertEquals(720, height)
+        assertEquals(640, width)
+        assertEquals(360, height)
 
         val frame = retriever.getFrameAtTime(1_000_000,
             MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
@@ -122,12 +122,12 @@ class ExportE2ETest {
     fun exportSpeedBlurVertical() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sample = File(context.cacheDir, "e2e_sample.mp4")
-        if (!sample.exists()) SampleVideo.generate(sample, 1280, 720, 6, 30)
+        if (!sample.exists()) SampleVideo.generate(sample, 640, 360, 6, 30)
         val imported = MediaImport.readMetadata(context, Uri.fromFile(sample))
         val engine = TimelineEngine()
         val clip = engine.registerClip(imported.uri, "sample",
             imported.durationMs, imported.width, imported.height, imported.fps)
-        engine.setResolution(720, 1280, 30)
+        engine.setResolution(360, 640, 30)
         engine.setFitMode(com.ohadapps.aven.core.FitMode.BLUR_BG)
         engine.addClip(clip.id, inSec = 0.0, outSec = 2.0)
         engine.setSegmentSpeed("S1", 0.5f)
@@ -136,8 +136,8 @@ class ExportE2ETest {
         assertEquals("export error: $error", null, error)
         val (duration, width, height) = metadata(out!!)
         Log.i("aven-e2e", "speed/blur export duration=${duration}ms ${width}x$height")
-        assertEquals(720, width)
-        assertEquals(1280, height)
+        assertEquals(360, width)
+        assertEquals(640, height)
         assertTrue("0.5x speed doubles 2s to ~4s, was $duration", duration in 3_400..4_600)
     }
 
@@ -145,7 +145,7 @@ class ExportE2ETest {
     fun export4kAttempt() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sample = File(context.cacheDir, "e2e_sample.mp4")
-        if (!sample.exists()) SampleVideo.generate(sample, 1280, 720, 6, 30)
+        if (!sample.exists()) SampleVideo.generate(sample, 640, 360, 6, 30)
         val imported = MediaImport.readMetadata(context, Uri.fromFile(sample))
         val engine = TimelineEngine()
         val clip = engine.registerClip(imported.uri, "sample",

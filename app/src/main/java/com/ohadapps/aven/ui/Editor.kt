@@ -138,6 +138,7 @@ fun AvenApp(app: AvenAppState, initialDark: Boolean = false,
                 }
             }
         }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         if (showSettings) SettingsDialog(app, dark,
             onDarkChange = { dark = it; app.settings.darkMode = it },
             onClose = { showSettings = false })
@@ -148,6 +149,7 @@ fun AvenApp(app: AvenAppState, initialDark: Boolean = false,
                 exportLauncher.launch("${app.state.name}.mp4")
             },
             onClose = { showExport = false })
+        }
     }
 }
 
@@ -164,7 +166,7 @@ private fun TopBar(app: AvenAppState, onImport: () -> Unit, onSettings: () -> Un
             modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)))
         Column {
             Text("aven", color = WarmWhite, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text("${state.name} • ${state.width}×${state.height} ${state.fps}fps",
+            Text("${state.name} • \u2066${state.width}×${state.height} ${state.fps}fps\u2069",
                 color = WarmWhite.copy(alpha = 0.8f), fontSize = 11.sp)
         }
         Spacer(Modifier.weight(1f))
@@ -651,7 +653,7 @@ private fun SettingsDialog(app: AvenAppState, dark: Boolean,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("המפתח נשמר מוצפן ב־Android Keystore על הטאבלט בלבד. " +
+                Text("המפתח נשמר מוצפן על הטאבלט בלבד ולא עוזב אותו. " +
                     "שום פריים או קובץ וידאו לא נשלח לשרת, רק טקסט הפקודה וסיכום המזהים.",
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Base URL") },
@@ -807,8 +809,8 @@ private fun ExportDialog(app: AvenAppState, onPickDestination: () -> Unit,
                         "אם המקודד במכשיר לא תומך ב־4K, הייצוא ייכשל בגלוי ולא ירד בשקט לרזולוציה נמוכה.",
                         style = MaterialTheme.typography.bodySmall)
                 }
-                Text("H.264 + AAC, קובץ חדש בלבד. המקור לא נגע. " +
-                    "מעבר crossfade מיוצא כדהייה דרך שחור, כי Media3 לא תומך ב־crossfade אמיתי בין מקטעים.",
+                Text("קובץ חדש בלבד, המקור לא נגע. מעבר הדהייה ההדדית מיוצא כדהייה דרך שחור, " +
+                    "כי מנוע העריכה לא תומך בהדהייה הדדית אמיתית בין מקטעים.",
                     style = MaterialTheme.typography.bodySmall)
                 app.exportProgress?.let { progress ->
                     Text("מייצא… $progress%")

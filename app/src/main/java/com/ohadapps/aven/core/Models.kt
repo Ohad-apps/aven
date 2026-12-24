@@ -78,11 +78,11 @@ data class ProjectState(
 data class ResolutionPreset(val label: String, val width: Int, val height: Int, val fps: Int)
 
 val RESOLUTION_PRESETS = listOf(
-    ResolutionPreset("4K ‏3840×2160", 3840, 2160, 30),
-    ResolutionPreset("Full HD ‏1920×1080", 1920, 1080, 30),
-    ResolutionPreset("אנכי Reels ‏1080×1920", 1080, 1920, 30),
-    ResolutionPreset("ריבוע ‏1080×1080", 1080, 1080, 30),
-    ResolutionPreset("4:5 ‏1080×1350", 1080, 1350, 30),
+    ResolutionPreset("4K \u20663840×2160\u2069", 3840, 2160, 30),
+    ResolutionPreset("Full HD \u20661920×1080\u2069", 1920, 1080, 30),
+    ResolutionPreset("אנכי Reels \u20661080×1920\u2069", 1080, 1920, 30),
+    ResolutionPreset("ריבוע \u20661080×1080\u2069", 1080, 1080, 30),
+    ResolutionPreset("4:5 \u20661080×1350\u2069", 1080, 1350, 30),
 )
 
 fun fmtTime(ms: Long): String {

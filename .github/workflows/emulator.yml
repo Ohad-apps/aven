@@ -30,7 +30,7 @@ jobs:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           script: |
             adb shell wm size 2560x1600

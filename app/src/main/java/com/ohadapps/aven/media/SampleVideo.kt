@@ -63,13 +63,13 @@ object SampleVideo {
             val canvas: Canvas = surface.lockCanvas(null)
             val t = frame.toFloat() / totalFrames
             // sage gradient background
-            for (y in 0 until height step 8) {
+            for (y in 0 until height step 24) {
                 val f = y.toFloat() / height
                 paint.color = Color.rgb(
                     (46 + (110 - 46) * f).toInt(),
                     (64 + (155 - 64) * f).toInt(),
                     (54 + (126 - 54) * f).toInt())
-                canvas.drawRect(0f, y.toFloat(), width.toFloat(), (y + 8).toFloat(), paint)
+                canvas.drawRect(0f, y.toFloat(), width.toFloat(), (y + 24).toFloat(), paint)
             }
             // moving circle
             paint.color = Color.rgb(247, 243, 234)
@@ -83,6 +83,8 @@ object SampleVideo {
             canvas.drawText("aven ${(frame / fps) + 1}s", width * 0.06f, height * 0.16f, paint)
             surface.unlockCanvasAndPost(canvas)
             drain(false)
+            // Pace frames in real time: the encoder timestamps come from the surface clock.
+            Thread.sleep((1000L / fps).coerceAtLeast(1))
         }
         codec.signalEndOfInputStream()
         drain(true)

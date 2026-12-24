@@ -156,7 +156,7 @@ class AvenAppState(
         scope.launch {
             val file = withContext(Dispatchers.IO) {
                 val f = File(context.cacheDir, "aven_demo.mp4")
-                if (!f.exists() || f.length() == 0L) SampleVideo.generate(f)
+                if (!f.exists() || f.length() == 0L) SampleVideo.generate(f, 960, 540, 6, 30)
                 f
             }
             val uri = Uri.fromFile(file)
