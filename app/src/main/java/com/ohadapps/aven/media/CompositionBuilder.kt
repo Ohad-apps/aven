@@ -150,29 +150,46 @@ class FadeBlackOverlay(
     }
 }
 
-fun renderTextBitmap(text: String, outputWidth: Int, outputHeight: Int): Bitmap {
-    val textSize = outputHeight * 0.048f
+/**
+ * Renders the text plate onto a full-frame transparent bitmap. Overlay scale
+ * semantics squeeze small bitmaps unpredictably, so the overlay is always
+ * exactly frame-sized and drawn where it belongs.
+ */
+fun renderTextBitmap(text: String, outputWidth: Int, outputHeight: Int,
+                     position: TextPosition): Bitmap {
+    val scale = minOf(1f, 1920f / outputWidth)
+    val w = (outputWidth * scale).toInt().coerceAtLeast(2)
+    val h = (outputHeight * scale).toInt().coerceAtLeast(2)
+    val textSize = h * 0.048f
     val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         this.textSize = textSize
         isFakeBoldText = true
     }
-    val maxTextWidth = (outputWidth * 0.82f).toInt()
+    val maxTextWidth = (w * 0.82f).toInt()
     val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, maxTextWidth)
         .setAlignment(Layout.Alignment.ALIGN_CENTER)
         .setLineSpacing(0f, 1.15f)
         .build()
-    val padX = (textSize * 0.7f).toInt()
-    val padY = (textSize * 0.45f).toInt()
-    val bmpWidth = (layout.width + padX * 2).coerceAtLeast(2)
-    val bmpHeight = (layout.height + padY * 2).coerceAtLeast(2)
-    val bitmap = Bitmap.createBitmap(bmpWidth, bmpHeight, Bitmap.Config.ARGB_8888)
+    var textWidth = 0f
+    for (i in 0 until layout.lineCount) textWidth = maxOf(textWidth, layout.getLineWidth(i))
+    val padX = textSize * 0.7f
+    val padY = textSize * 0.45f
+    val plateW = textWidth + padX * 2
+    val plateH = layout.height + padY * 2
+    val plateX = (w - plateW) / 2
+    val plateY = when (position) {
+        TextPosition.TOP -> h * 0.06f
+        TextPosition.CENTER -> (h - plateH) / 2
+        TextPosition.BOTTOM -> h * 0.94f - plateH
+    }
+    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(165, 20, 32, 26) }
-    canvas.drawRoundRect(RectF(0f, 0f, bmpWidth.toFloat(), bmpHeight.toFloat()),
+    canvas.drawRoundRect(RectF(plateX, plateY, plateX + plateW, plateY + plateH),
         textSize * 0.35f, textSize * 0.35f, bg)
     canvas.save()
-    canvas.translate(padX.toFloat(), padY.toFloat())
+    canvas.translate(plateX + padX + (textWidth - layout.width) / 2, plateY + padY)
     layout.draw(canvas)
     canvas.restore()
     return bitmap
@@ -262,15 +279,8 @@ object CompositionBuilder {
     }
 
     private fun textOverlay(state: ProjectState, ov: TextOverlayItem): TimedBitmapOverlay {
-        val bitmap = renderTextBitmap(ov.text, state.width, state.height)
-        // Overlay scale is in NDC units: 2.0 spans the full frame.
-        val scaleX = 2f * bitmap.width / state.width
-        val scaleY = 2f * bitmap.height / state.height
-        val anchorY = when (ov.position) {
-            TextPosition.TOP -> 0.82f
-            TextPosition.CENTER -> 0f
-            TextPosition.BOTTOM -> -0.82f
-        }
-        return TimedBitmapOverlay(bitmap, ov.startOffsetMs, ov.durationMs, anchorY, scaleX, scaleY)
+        val bitmap = renderTextBitmap(ov.text, state.width, state.height, ov.position)
+        // Full-frame bitmap; overlay scale 2.0 spans the whole frame in NDC units.
+        return TimedBitmapOverlay(bitmap, ov.startOffsetMs, ov.durationMs, 0f, 2f, 2f)
     }
 }
