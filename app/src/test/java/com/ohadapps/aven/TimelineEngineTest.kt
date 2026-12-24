@@ -42,7 +42,7 @@ class TimelineEngineTest {
         assertEquals(3, e.state.segments.size)
         assertEquals(5_000, e.state.segments[0].timelineDurationMs)
         e.trimSegment("S2", trimEndSec = 1.0)
-        assertEquals(6_000, e.state.segments[1].timelineDurationMs)
+        assertEquals(5_000, e.state.segment("S2")!!.timelineDurationMs)
         e.moveSegment("S3", "start")
         assertEquals("S3", e.state.segments[0].id)
         e.deleteSegments(listOf("S3"))
