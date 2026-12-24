@@ -1,0 +1,92 @@
+package com.ohadapps.aven
+
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Environment
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.ohadapps.aven.core.TimelineEngine
+import com.ohadapps.aven.media.Exporter
+import com.ohadapps.aven.media.MediaImport
+import com.ohadapps.aven.media.SampleVideo
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * On-device (emulator) E2E: generate a clip, trim + concat + Hebrew text overlay,
+ * export with Media3 Transformer, verify the MP4 metadata and extract a frame.
+ */
+@RunWith(AndroidJUnit4::class)
+class ExportE2ETest {
+
+    @Test
+    fun exportTrimConcatHebrewText() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sample = File(context.cacheDir, "e2e_sample.mp4")
+        SampleVideo.generate(sample, width = 1280, height = 720, durationSec = 6, fps = 30)
+        assertTrue("sample generated", sample.length() > 10_000)
+
+        val imported = MediaImport.readMetadata(context, Uri.fromFile(sample))
+        Log.i("aven-e2e", "sample duration=${imported.durationMs} ${imported.width}x${imported.height}")
+        assertTrue(imported.durationMs in 5_000..7_000)
+
+        val engine = TimelineEngine()
+        val clip = engine.registerClip(imported.uri, "sample",
+            imported.durationMs, imported.width, imported.height, imported.fps)
+        engine.setResolution(1280, 720, 30)
+        engine.addClip(clip.id, inSec = 0.0, outSec = 3.0)
+        engine.addClip(clip.id, inSec = 3.0, outSec = 6.0)
+        engine.addTextOverlay("S1", "שלום מ־aven", 0.2, 2.5)
+        engine.setTransition("S1", com.ohadapps.aven.core.TransitionType.FADE, 400)
+
+        val latch = CountDownLatch(1)
+        var exported: File? = null
+        var error: String? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            Exporter(context).export(engine.state,
+                onProgress = { Log.i("aven-e2e", "export progress $it%") },
+                onDone = { exported = it; latch.countDown() },
+                onError = { error = it; latch.countDown() })
+        }
+        assertTrue("export finished in time", latch.await(180, TimeUnit.SECONDS))
+        assertEquals("export error: $error", null, error)
+        val out = exported!!
+        Log.i("aven-e2e", "exported ${out.length()} bytes")
+        assertTrue(out.length() > 10_000)
+
+        val retriever = MediaMetadataRetriever()
+        retriever.setDataSource(out.absolutePath)
+        val duration = retriever.extractMetadata(
+            MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0
+        val width = retriever.extractMetadata(
+            MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+        val height = retriever.extractMetadata(
+            MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+        Log.i("aven-e2e", "exported duration=${duration}ms ${width}x$height")
+        assertTrue("duration ~6s, was $duration", duration in 5_000..7_000)
+        assertEquals(1280, width)
+        assertEquals(720, height)
+
+        val frame = retriever.getFrameAtTime(1_000_000,
+            MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        assertTrue("frame extracted", frame != null)
+        // Save evidence for CI artifacts: exported mp4 + a frame with the Hebrew text.
+        val downloadDir = Environment.getExternalStoragePublicDirectory(
+            Environment.DIRECTORY_DOWNLOADS)
+        runCatching {
+            out.copyTo(File(downloadDir, "aven_e2e_export.mp4"), overwrite = true)
+            FileOutputStream(File(downloadDir, "aven_e2e_frame.png")).use {
+                frame!!.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }.onFailure { Log.w("aven-e2e", "evidence copy failed: ${it.message}") }
+        retriever.release()
+    }
+}

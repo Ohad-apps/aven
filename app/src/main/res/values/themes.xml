@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Aven" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F7F3EA</item>
+        <item name="android:statusBarColor">#2E4036</item>
+        <item name="android:navigationBarColor">#2E4036</item>
+    </style>
+    <color name="ic_launcher_background">#F7F3EA</color>
+</resources>
