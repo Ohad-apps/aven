@@ -516,7 +516,7 @@ private fun TimelinePane(app: AvenAppState, playheadMs: Long,
     val state = app.state
     var pxPerSec by remember { mutableFloatStateOf(36f) }
     Column(
-        Modifier.fillMaxWidth().height(118.dp)
+        Modifier.fillMaxWidth().height(134.dp)
             .background(MaterialTheme.colorScheme.surface).padding(6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically,
