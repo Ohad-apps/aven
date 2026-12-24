@@ -226,6 +226,8 @@ object CompositionBuilder {
             if (sharpX < 0.999f || sharpY < 0.999f) {
                 videoEffects += GaussianBlurWithFrameOverlaid(
                     28f * state.height / 1080f, sharpX, sharpY)
+                videoEffects += Presentation.createForWidthAndHeight(
+                    state.width, state.height, Presentation.LAYOUT_SCALE_TO_FIT)
             }
         }
 

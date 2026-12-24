@@ -250,7 +250,7 @@ private fun MediaPool(app: AvenAppState, modifier: Modifier) {
                                 }
                             }) { Text("שמור תיאור") }
                             Button(onClick = { app.op { app.engine.addClip(clip.id) } }) {
-                                Text("+ לטיימליין")
+                                Text("+ הוסף")
                             }
                         }
                         TextButton(onClick = { app.op { app.engine.removeClipFromPool(clip.id) } }) {
@@ -560,7 +560,7 @@ private fun TimelinePane(app: AvenAppState, playheadMs: Long,
                             s += step
                         }
                     }
-                    Row(Modifier.fillMaxWidth().height(56.dp),
+                    Row(Modifier.fillMaxWidth().height(64.dp),
                         horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         state.segments.forEachIndexed { index, seg ->
                             val w = maxOf((seg.timelineDurationMs / 1000f * pxPerSec).dp, 54.dp)
