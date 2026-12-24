@@ -16,14 +16,14 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.GaussianBlurWithFrameOverlaid
 import androidx.media3.effect.OverlayEffect
-import androidx.media3.effect.OverlaySettings
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
-import androidx.media3.transformer.SpeedProvider
+import androidx.media3.common.audio.SpeedProvider
 import com.ohadapps.aven.core.FitMode
 import com.ohadapps.aven.core.ProjectState
 import com.ohadapps.aven.core.Segment
@@ -98,7 +98,7 @@ class TimedBitmapOverlay(
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap = bitmap
 
-    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+    override fun getOverlaySettings(presentationTimeUs: Long): TextureOverlay.OverlaySettings {
         if (baseTimeUs < 0) baseTimeUs = presentationTimeUs
         val elapsedMs = (presentationTimeUs - baseTimeUs) / 1000
         var alpha = 1f
@@ -131,7 +131,7 @@ class FadeBlackOverlay(
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap = black
 
-    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+    override fun getOverlaySettings(presentationTimeUs: Long): TextureOverlay.OverlaySettings {
         if (baseTimeUs < 0) baseTimeUs = presentationTimeUs
         val elapsedMs = (presentationTimeUs - baseTimeUs) / 1000
         var alpha = 0f
@@ -228,7 +228,7 @@ object CompositionBuilder {
             }
         }
 
-        val overlays = mutableListOf<BitmapOverlay>()
+        val overlays = mutableListOf<TextureOverlay>()
         // fade transition: out on this segment, in on the next
         val fadeOut = if (seg.transitionAfter != TransitionType.NONE)
             seg.transitionDurationMs else 0L
