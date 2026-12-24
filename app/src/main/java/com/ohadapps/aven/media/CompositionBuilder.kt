@@ -16,6 +16,7 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.GaussianBlurWithFrameOverlaid
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.common.OverlaySettings
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.StaticOverlaySettings
@@ -98,7 +99,7 @@ class TimedBitmapOverlay(
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap = bitmap
 
-    override fun getOverlaySettings(presentationTimeUs: Long): TextureOverlay.OverlaySettings {
+    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
         if (baseTimeUs < 0) baseTimeUs = presentationTimeUs
         val elapsedMs = (presentationTimeUs - baseTimeUs) / 1000
         var alpha = 1f
@@ -131,7 +132,7 @@ class FadeBlackOverlay(
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap = black
 
-    override fun getOverlaySettings(presentationTimeUs: Long): TextureOverlay.OverlaySettings {
+    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
         if (baseTimeUs < 0) baseTimeUs = presentationTimeUs
         val elapsedMs = (presentationTimeUs - baseTimeUs) / 1000
         var alpha = 0f
